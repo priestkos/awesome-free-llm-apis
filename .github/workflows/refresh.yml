@@ -7,8 +7,7 @@ on:
     - cron: '0 9 * * 1' # Mondays 09:00 UTC
   workflow_dispatch: {}
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: weekly-refresh-${{ github.ref }}
@@ -17,9 +16,11 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the refresh pushes the generated site
     steps:
       - name: Check out the site repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Test build
         run: python3 -m unittest discover -s tests -v
