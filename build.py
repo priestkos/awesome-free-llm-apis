@@ -219,6 +219,8 @@ def main():
 
     intro_a, provs_a = parse_group(sec["Provider APIs"])
     intro_i, provs_i = parse_group(sec["Inference providers"])
+    if not provs_a or not provs_i:
+        raise ValueError("Provider APIs and Inference providers must each contain a provider")
     seen = set()
     body_a, n = group_html("Provider APIs", "provider", intro_a, provs_a, 1, seen)
     body_i, _ = group_html("Inference providers", "inference", intro_i, provs_i, n, seen)

@@ -56,6 +56,28 @@ class BuildTests(unittest.TestCase):
         self.assertIn('data-url>https://example.com/openai</code>', output)
         self.assertIn('data-url>https://example.org/v1</code>', output)
 
+    def test_incomplete_source_preserves_previous_page(self):
+        first = README.index('### [Cohere]')
+        second = README.index('### [Example]')
+        no_provider = README[:first] + README[README.index('## Inference providers'):]
+        no_inference = README[:second] + README[README.index('## Glossary'):]
+        neither = README[:first] + no_inference[README.index('## Inference providers'):]
+        previous = b'previous page\r\n'
+        for source, error in [('', AssertionError), (no_provider, ValueError),
+                              (no_inference, ValueError), (neither, ValueError)]:
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as temp:
+                root = pathlib.Path(temp)
+                (root / 'template.html').write_bytes((build.HERE / 'template.html').read_bytes())
+                page = root / 'index.html'
+                page.write_bytes(previous)
+                with patch.object(build, 'HERE', root), patch.object(
+                    build.urllib.request, 'urlopen', return_value=io.BytesIO(source.encode())
+                ) as fetch:
+                    with self.assertRaises(error):
+                        build.main()
+                    fetch.assert_called_once_with(build.RAW_URL, timeout=60)
+                self.assertEqual(page.read_bytes(), previous)
+
     def test_missing_base_url_fails_loudly(self):
         without_urls = README.replace('Base URL: `https://example.org/v1`', 'No endpoint available.')
         with self.assertRaisesRegex(AssertionError, 'no Base URL in Example'):
