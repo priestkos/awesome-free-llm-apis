@@ -55,6 +55,9 @@ class BuildTests(unittest.TestCase):
         self.assertIn('data-url>https://example.com/native</code>', output)
         self.assertIn('data-url>https://example.com/openai</code>', output)
         self.assertIn('data-url>https://example.org/v1</code>', output)
+        self.assertEqual(output.count('<details class="card"'), 2)
+        self.assertEqual(output.count('<table>'), 2)  # Cohere and the glossary only
+        self.assertIn('<td>sample</td><td>128K</td>', output)
 
     def test_incomplete_source_preserves_previous_page(self):
         first = README.index('### [Cohere]')

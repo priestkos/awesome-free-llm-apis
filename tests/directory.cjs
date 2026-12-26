@@ -67,6 +67,16 @@ test('skip preserves zero results; section link restores results even on repeate
   }
 });
 
+test('provider-name search keeps matching cards and the glossary visible', async () => {
+  const name = await page.locator('.pname').first().textContent();
+  await page.fill('#search', ` ${name.toUpperCase()} `);
+  const names = await page.locator('.pname:visible').allTextContents();
+  assert.ok(names.includes(name));
+  assert.ok(names.every(n => n.toLowerCase().includes(name.toLowerCase())));
+  assert.ok(await page.locator('#glossary').isVisible());
+  await page.fill('#search', '');
+});
+
 async function openFirstUrl() {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.fill('#search', '');

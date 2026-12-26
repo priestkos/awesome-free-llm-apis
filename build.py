@@ -125,7 +125,7 @@ def parse_provider(lines):
             urls.append((match.group(1), match.group(2)))
     assert urls, f"no Base URL in {name}"
     desc_paras = paragraphs(lines[1:first_url])  # skip the heading line itself
-    table = parse_table(lines) if any(l.strip().startswith("|") for l in lines) else None
+    table = parse_table(lines)
     return {"name": name, "key_url": resolve(url), "flag": flag, "urls": urls,
             "desc_paras": desc_paras, "table": table}
 

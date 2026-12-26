@@ -262,9 +262,9 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
 
 <script>
 (function(){
-  var html=document.documentElement, cards=[].slice.call(document.querySelectorAll('details.card')),
-      groups=[].slice.call(document.querySelectorAll('.group')),
-      filterBtns=[].slice.call(document.querySelectorAll('.js-filter')),
+  var html=document.documentElement, cards=document.querySelectorAll('details.card'),
+      groups=document.querySelectorAll('.group[data-kind]'),
+      filterBtns=document.querySelectorAll('.js-filter'),
       search=document.getElementById('search'), shown=document.getElementById('shown');
   function apply(){
     var q=search.value.trim().toLowerCase(), vis=0;
@@ -274,20 +274,24 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
       c.hidden=!ok; if(!ok){c.open=false;}else{vis++;}
     });
     groups.forEach(function(g){
-      var n=[].slice.call(g.querySelectorAll('details.card')).filter(function(c){return !c.hidden}).length;
-      g.hidden=(n===0&&g.querySelector('details.card'));
+      g.hidden=!g.querySelector('details.card:not([hidden])');
     });
     shown.textContent=vis+' of '+cards.length+' shown';
   }
-  filterBtns.forEach(function(b){b.addEventListener('click',function(){
-    filterBtns.forEach(function(x){x.classList.remove('is-on')});
-    b.classList.add('is-on'); html.dataset.filter=b.dataset.filter; apply();});});
+  function setFilter(kind){
+    html.dataset.filter=kind;
+    filterBtns.forEach(function(b){b.classList.toggle('is-on',b.dataset.filter===kind)});
+    apply();
+  }
+  filterBtns.forEach(function(b){
+    b.addEventListener('click',function(){setFilter(b.dataset.filter)});
+  });
   document.querySelectorAll('.ztoc a').forEach(function(link){
     link.addEventListener('click',function(){
       var target=document.getElementById(link.hash.slice(1));
       if(target.hidden){
         search.value='';
-        document.querySelector('.js-filter[data-filter="all"]').click();
+        setFilter('all');
       }
     });
   });
