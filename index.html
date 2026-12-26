@@ -158,6 +158,8 @@ body::before{content:'';position:fixed;inset:0;bottom:0;pointer-events:none;z-in
 [data-kind="inference"] .copy:hover{background:var(--pink);color:var(--paper)}
 .copy:active{transform:translate(2px,2px)}
 .copy.is-done{background:var(--clover);color:var(--desk)}
+.urlbox [role="status"]:empty{position:absolute}
+.urlbox [role="status"]:not(:empty){flex-basis:100%}
 
 .tablewrap{overflow-x:auto;border:1px solid var(--rule)}
 table{border-collapse:collapse;width:100%;font-family:var(--mono);font-size:.76rem;line-height:1.45}
@@ -657,25 +659,44 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
   document.querySelector('.js-expand').addEventListener('click',function(){cards.forEach(function(c){c.open=true})});
   document.querySelector('.js-collapse').addEventListener('click',function(){cards.forEach(function(c){c.open=false})});
 
-  [].slice.call(document.querySelectorAll('button.copy')).forEach(function(b){
-    b.addEventListener('click',function(){
-      var box=b.closest('.urlbox').querySelector('code'), u=box.textContent.trim();
-      function done(){b.classList.add('is-done');var t=b.textContent;b.textContent='copied';
-        setTimeout(function(){b.classList.remove('is-done');b.textContent=t},1400);}
-      if(navigator.clipboard&&window.isSecureContext){
-        navigator.clipboard.writeText(u).then(done,function(){fallback()});}else{fallback();}
-      function fallback(){
-        var t=document.createElement('textarea');t.value=u;t.style.position='fixed';t.style.opacity='0';
-        document.body.appendChild(t);t.select();try{if(document.execCommand('copy'))done();}catch(e){}
-        t.remove();
-      }
+  document.querySelectorAll('.urlbox').forEach(function(box){
+    var button=box.querySelector('.copy'), code=box.querySelector('code');
+    var label=button.textContent, timer;
+    var status=document.createElement('span');
+    status.setAttribute('role','status');
+    box.appendChild(status);
+
+    function selectUrl(){
+      getSelection().selectAllChildren(code);
+    }
+    function reset(){
+      button.classList.remove('is-done');
+      button.textContent=label;
+      status.textContent='';
+    }
+    box.addEventListener('click',function(e){
+      if(!e.target.closest('button'))selectUrl();
     });
-  });
-  [].slice.call(document.querySelectorAll('.urlbox')).forEach(function(u){
-    u.addEventListener('click',function(e){
-      if(e.target.closest('button'))return;
-      var r=document.createRange();r.selectNodeContents(u.querySelector('code'));
-      var s=getSelection();s.removeAllRanges();s.addRange(r);
+    button.addEventListener('click',async function(){
+      clearTimeout(timer);
+      reset();
+      button.disabled=true;
+      try{
+        await navigator.clipboard.writeText(code.textContent.trim());
+      }catch(error){
+        selectUrl();
+        try{
+          if(!document.execCommand('copy'))throw Error('Copy unavailable');
+        }catch(failure){
+          status.textContent='Copy failed. Copy the selected URL manually.';
+          return;
+        }
+      }finally{
+        button.disabled=false;
+      }
+      button.classList.add('is-done');
+      button.textContent='copied';
+      timer=setTimeout(reset,1400);
     });
   });
   apply();

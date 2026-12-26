@@ -12,6 +12,19 @@ before(async () => {
   page = await browser.newPage({ reducedMotion: 'reduce' });
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => route.request().url().startsWith('file:') ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    window.writes = [];
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      async writeText(url) {
+        window.writes.push(url);
+        if (window.deny) throw Error('denied');
+      }
+    }});
+    document.execCommand = command => {
+      window.fallbackCommand = command;
+      return window.allowFallback;
+    };
+  });
   await page.goto(pathToFileURL(resolve(process.env.TEST_PAGE || 'index.html')).href);
 });
 after(async () => {
@@ -52,4 +65,40 @@ test('skip preserves zero results; section link restores results even on repeate
     assert.equal(await page.inputValue('#search'), '');
     assert.equal(await page.locator('.card:visible').count(), total);
   }
+});
+
+async function openFirstUrl() {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.fill('#search', '');
+  await page.click('.js-filter[data-filter="all"]');
+  await page.click('.js-expand');
+  return page.locator('.urlbox').first();
+}
+
+test('two quick copies restore the original label', async () => {
+  const box = await openFirstUrl();
+  const button = box.locator('.copy');
+  const url = await box.locator('code').textContent();
+  await button.click();
+  await page.waitForTimeout(150);
+  await button.click();
+  assert.deepEqual(await page.evaluate(() => window.writes), [url, url]);
+  assert.equal(await button.textContent(), 'copied');
+  await page.waitForTimeout(1600);
+  assert.equal(await button.textContent(), 'copy');
+});
+
+test('denied clipboard and failed fallback announce failure and select the URL', async () => {
+  const box = await openFirstUrl();
+  await page.evaluate(() => { window.deny = true; window.allowFallback = false; });
+  await box.locator('.copy').click();
+  assert.equal(await page.evaluate(() => window.fallbackCommand), 'copy');
+  assert.match(await box.innerText(), /copy failed/i);
+  assert.ok(await box.getByRole('status').isVisible());
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+  assert.equal(await page.evaluate(() => getSelection().toString()), await box.locator('code').textContent());
+  await page.evaluate(() => { window.allowFallback = true; });
+  await box.locator('.copy').click();
+  assert.equal(await box.locator('.copy').textContent(), 'copied');
+  assert.doesNotMatch(await box.innerText(), /copy failed/i);
 });
