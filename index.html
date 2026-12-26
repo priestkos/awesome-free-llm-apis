@@ -207,7 +207,7 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
 </style>
 </head>
 <body class="directory">
-<a class="skip" href="#provider-apis">skip to directory</a>
+<a class="skip" href="#directory">skip to directory</a>
 
 <header class="cover">
   <p class="imprint"><span>Field guide</span><span>Issue 01</span><span>2026-12-21</span></p>
@@ -245,7 +245,7 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
   </div>
 </nav>
 
-<main class="log" id="directory">
+<main class="log" id="directory" tabindex="-1">
 <section class="group" id="provider-apis" data-kind="provider">
 <div class="g-head"><h2 class="g-title"><span class="g-no">P</span>Provider APIs</h2></div>
 <p class="g-intro">APIs run by the companies that train or fine-tune the models themselves.</p>
@@ -637,6 +637,19 @@ tr:nth-child(even) td{background:rgba(232,225,212,.025)}
   filterBtns.forEach(function(b){b.addEventListener('click',function(){
     filterBtns.forEach(function(x){x.classList.remove('is-on')});
     b.classList.add('is-on'); html.dataset.filter=b.dataset.filter; apply();});});
+  document.querySelectorAll('.ztoc a').forEach(function(link){
+    link.addEventListener('click',function(){
+      var target=document.getElementById(link.hash.slice(1));
+      if(target.hidden){
+        search.value='';
+        document.querySelector('.js-filter[data-filter="all"]').click();
+      }
+    });
+  });
+  // Keep fragment targets below the controls when the bar wraps.
+  new ResizeObserver(function(entries){
+    html.style.scrollPaddingTop=entries[0].target.offsetHeight+'px';
+  }).observe(document.querySelector('.bar'));
   search.addEventListener('input',apply);
   document.addEventListener('keydown',function(e){
     if(e.key==='/'&&document.activeElement!==search){e.preventDefault();search.focus();}
