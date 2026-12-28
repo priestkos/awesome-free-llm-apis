@@ -14,6 +14,7 @@ import datetime
 import pathlib
 import urllib.request
 
+MAX_README_BYTES = 2 * 1024 * 1024
 SOURCE = "mnfst/awesome-free-llm-apis"
 RAW_URL = f"https://raw.githubusercontent.com/{SOURCE}/main/README.md"
 GH_BLOB = f"https://github.com/{SOURCE}/blob/main"
@@ -203,8 +204,16 @@ def head_part(title, gn, inner):
 
 def main():
     with urllib.request.urlopen(RAW_URL, timeout=60) as r:
-        md = r.read().decode("utf-8")
-    print(f"fetched {RAW_URL} ({len(md)} bytes)")
+        data = bytearray()
+        while chunk := r.read(min(65536, MAX_README_BYTES + 1 - len(data))):
+            data.extend(chunk)
+            if len(data) > MAX_README_BYTES:
+                raise ValueError("README too large (2 MiB maximum)")
+        # Sized HTTPResponse reads can return EOF without raising IncompleteRead.
+        if getattr(r, "length", None):
+            raise ValueError("README ended early")
+        md = data.decode("utf-8")
+    print(f"fetched {RAW_URL} ({len(data)} bytes)")
 
     sec = split_sections(md)
 

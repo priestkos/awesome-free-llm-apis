@@ -36,6 +36,48 @@ Contribute here.
 
 
 class BuildTests(unittest.TestCase):
+    def test_readme_limit(self):
+        limit = 2 * 1024 * 1024
+        payload = b'x' * (limit - 2) + 'é'.encode()
+        self.assertEqual(len(payload), limit)
+        for extra in (b'', b'\xff'):
+            response = io.BytesIO(payload + extra)
+            with self.subTest(extra=extra), patch.object(
+                build.urllib.request, 'urlopen', return_value=response
+            ) as fetch, patch.object(build, 'split_sections', side_effect=StopIteration) as parse, \
+                    patch('builtins.print') as report:
+                if extra:
+                    with self.assertRaisesRegex(ValueError, 'README too large'):
+                        build.main()
+                    parse.assert_not_called()
+                else:
+                    with self.assertRaises(StopIteration):
+                        build.main()
+                    parse.assert_called_once_with(payload.decode())
+                    report.assert_called_once_with(f'fetched {build.RAW_URL} ({len(payload)} bytes)')
+                fetch.assert_called_once_with(build.RAW_URL, timeout=60)
+                self.assertTrue(response.closed)
+
+    def test_readme_truncated(self):
+        response = io.BytesIO(b'partial')
+        response.length = 1  # outstanding bytes after EOF
+        with patch.object(build.urllib.request, 'urlopen', return_value=response), \
+                self.assertRaisesRegex(ValueError, 'README ended early'):
+            build.main()
+
+    def test_readme_reads_are_bounded(self):
+        class Source(io.BytesIO):
+            def read(self, size=-1):
+                if not 0 < size <= 2 * 1024 * 1024 + 1:
+                    raise AssertionError(f'unbounded read: {size}')
+                return super().read(min(size, 3))
+
+        with patch.object(build.urllib.request, 'urlopen', return_value=Source(b'example')), \
+                patch.object(build, 'split_sections', side_effect=StopIteration) as parse:
+            with self.assertRaises(StopIteration):
+                build.main()
+            parse.assert_called_once_with('example')
+
     def build(self, readme):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
